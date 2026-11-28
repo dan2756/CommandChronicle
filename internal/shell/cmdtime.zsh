@@ -10,7 +10,10 @@ typeset -g __cmdtime_t=
 
 # Sets __cmdtime_t to the current unix time in milliseconds without forking.
 # REPLY is a zsh function's return value, and this runs around every command.
+# epochtime is read with zsh's 1-based indexes. Under KSH_ARRAYS those
+# indexes are empty, every timestamp is 0, and nothing over --min is recorded.
 __cmdtime_now() {
+	emulate -L zsh
 	local -a t
 	t=($epochtime)
 	__cmdtime_t=$(( t[1] * 1000 + t[2] / 1000000 ))
