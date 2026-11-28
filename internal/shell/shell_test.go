@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -164,6 +165,50 @@ func TestBashStringPromptKeepsPipeStatus(t *testing.T) {
 			t.Errorf("pipeline recorded with wrong status: %s", c)
 		}
 	}
+}
+
+// KSH_ARRAYS numbers arrays from 0. The clock has to keep reading
+// epochtime as seconds then nanoseconds, or every timestamp is 0 and the
+// default one-second threshold records nothing.
+func TestZshKshArrays(t *testing.T) {
+	shellCmd(t, "zsh")
+	_, logFile := typeWithHook(t, "zsh", "setopt KSH_ARRAYS\n", "false\n")
+	calls := waitForLines(t, logFile, 1)
+	var line string
+	for _, c := range calls {
+		if strings.Contains(c, "--cmd false ") {
+			line = c
+			break
+		}
+	}
+	if line == "" {
+		t.Fatalf("false not recorded:\n%s", strings.Join(calls, "\n"))
+	}
+	if !strings.Contains(line, "--exit 1") {
+		t.Errorf("wrong exit status: %s", line)
+	}
+	start, ok1 := cmdtimeMS(line, "--start")
+	end, ok2 := cmdtimeMS(line, "--end")
+	if !ok1 || !ok2 {
+		t.Fatalf("missing timestamps: %s", line)
+	}
+	now := time.Now().UnixMilli()
+	if start < now-60*1000 || start > now+60*1000 {
+		t.Errorf("--start %d is not around now %d: %s", start, now, line)
+	}
+	if end < start || end > start+5*1000 {
+		t.Errorf("duration %dms looks wrong: %s", end-start, line)
+	}
+}
+
+func cmdtimeMS(line, flag string) (int64, bool) {
+	_, rest, ok := strings.Cut(line, flag+" ")
+	if !ok {
+		return 0, false
+	}
+	field, _, _ := strings.Cut(rest, " ")
+	n, err := strconv.ParseInt(field, 10, 64)
+	return n, err == nil
 }
 
 // setopt nounset must not abort zshrc on the precmd_functions assignment,
