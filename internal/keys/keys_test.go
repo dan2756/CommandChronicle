@@ -40,6 +40,8 @@ func TestKey(t *testing.T) {
 		{"ls|wc -l", "ls|wc -l", "ls", "ls"},
 		{"make build&&make test", "make build&&make test", "make", "make build"},
 		{"make 2>&1|tee log", "make 2>&1|tee log", "make", "make 2>&1"},
+		{"make>|log", "make>|log", "make>|log", "make>|log"},
+		{"make&>|log", "make&>|log", "make", "make"},
 		{"grep 'a|b' x", "grep 'a|b' x", "grep", "grep 'a|b'"},
 		{`echo a\;b`, `echo a\;b`, "echo", `echo a\;b`},
 		{"", "", "", ""},
