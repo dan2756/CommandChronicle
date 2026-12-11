@@ -129,6 +129,54 @@ func TestTop(t *testing.T) {
 	}
 }
 
+// A rate that is not 0 or 1 must not be shown as 0% or 100%. One failure
+// in 200 runs is under half a percent, and 199 of 200 is not every run.
+func TestFailureRateBounds(t *testing.T) {
+	mostlyFailed := make([]store.Run, 200)
+	for i := range mostlyFailed {
+		exit := 1
+		if i == 0 {
+			exit = 0
+		}
+		mostlyFailed[i] = run("flaky", ago(time.Hour), time.Second, exit)
+	}
+	a, stdout, stderr := testApp(t, mostlyFailed...)
+	if code := a.main([]string{"top", "--since", "all"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout.String(), ">99%") {
+		t.Errorf("199/200 failures:\n%s", stdout)
+	}
+
+	mostlyOk := make([]store.Run, 200)
+	for i := range mostlyOk {
+		exit := 0
+		if i == 0 {
+			exit = 1
+		}
+		mostlyOk[i] = run("rare", ago(time.Hour), time.Second, exit)
+	}
+	a, stdout, stderr = testApp(t, mostlyOk...)
+	if code := a.main([]string{"top", "--since", "all"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout.String(), "<1%") {
+		t.Errorf("1/200 failures:\n%s", stdout)
+	}
+
+	day := 24 * time.Hour
+	a, stdout, stderr = testApp(t,
+		run("make build", ago(day), 201*time.Second, 0),
+		run("make build", ago(8*day), 200*time.Second, 0),
+	)
+	if code := a.main([]string{"stats", "make build", "--since", "7d"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout.String(), "<1% slower") {
+		t.Errorf("small slowdown:\n%s", stdout)
+	}
+}
+
 func TestUsageErrors(t *testing.T) {
 	a, _, stderr := testApp(t)
 	for _, args := range [][]string{

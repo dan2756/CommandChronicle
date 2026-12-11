@@ -290,8 +290,24 @@ func summarize(runs []store.Run) stats.Summary {
 	return stats.Summarize(durs, failures)
 }
 
+// percent renders f, a fraction from 0 to 1, as a whole-number percent.
+// A rate that is not exactly 0 or 1 is not rounded onto either end: one
+// failure in two hundred runs is "<1%", not "0%", and 199 of 200 is ">99%".
 func percent(f float64) string {
-	return strconv.FormatFloat(f*100, 'f', 0, 64) + "%"
+	if math.IsNaN(f) || f <= 0 {
+		return "0%"
+	}
+	if f >= 1 {
+		return "100%"
+	}
+	switch s := strconv.FormatFloat(f*100, 'f', 0, 64); s {
+	case "0":
+		return "<1%"
+	case "100":
+		return ">99%"
+	default:
+		return s + "%"
+	}
 }
 
 func ms(d time.Duration) any { return d.Milliseconds() }
