@@ -86,12 +86,33 @@ func isAssignment(f string) bool {
 	return true
 }
 
+// commandReports reports whether f is a command-builtin option that looks a
+// name up instead of running it: -v, -V, or a cluster of those with -p, such
+// as -pv. An unknown letter is left alone, and plain -p still runs the command.
+func commandReports(f string) bool {
+	if len(f) < 2 || strings.HasPrefix(f, "--") {
+		return false
+	}
+	reports := false
+	for _, c := range f[1:] {
+		switch c {
+		case 'v', 'V':
+			reports = true
+		case 'p':
+		default:
+			return false
+		}
+	}
+	return reports
+}
+
 // skipPrefix drops leading variable assignments and wrapper commands (with
 // their options), unless nothing would be left. "--" ends the current
 // wrapper's options, so "sudo -- -i" is the command "-i", while a wrapper
 // after it is still skipped: "env -- sudo -E make" is "make".
+// command -v does not run the name that follows, so the group stays "command".
 func skipPrefix(fields []string) []string {
-	i, wrapper := 0, ""
+	i, wrapper, wrapperAt := 0, "", 0
 	for i < len(fields) {
 		f := fields[i]
 		_, isWrapper := wrappers[f]
@@ -99,9 +120,13 @@ func skipPrefix(fields []string) []string {
 		case isAssignment(f):
 		case isWrapper:
 			wrapper = f
+			wrapperAt = i
 		case wrapper != "" && f == "--":
 			wrapper = ""
 		case wrapper != "" && strings.HasPrefix(f, "-"):
+			if wrapper == "command" && commandReports(f) {
+				return fields[wrapperAt:]
+			}
 			if takesValue(wrapper, f) {
 				i++
 			}

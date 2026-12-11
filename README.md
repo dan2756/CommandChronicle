@@ -142,6 +142,7 @@ as `make build && make test` is grouped by its first command, and leading
 variable assignments and wrappers like `sudo`, `time`, `env` or `nohup`
 are skipped along with their options: `CGO_ENABLED=0 sudo -E go build`
 counts as `go` / `go build`, and `sudo -u postgres psql` as `psql`.
+`command -v git` stays `command`, because `-v` looks the name up and does not run it.
 
 `--cwd DIR` (on every report) keeps only runs in `DIR` or below it, so
 `cmdtime top --cwd .` shows the slowest commands of the current project.
