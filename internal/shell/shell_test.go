@@ -295,6 +295,17 @@ func TestZshKeepsReply(t *testing.T) {
 	}
 }
 
+// =~ in the DEBUG trap must not replace BASH_REMATCH. The next command
+// still owns the groups from the previous one.
+func TestBashKeepsRematch(t *testing.T) {
+	shellCmd(t, "bash")
+	out, _ := typeWithHook(t, "bash", "set -u\n",
+		"[[ hello =~ (ell) ]]\necho \"rematch=[${BASH_REMATCH[1]}]\"\n")
+	if !strings.Contains(out, "rematch=[ell]") {
+		t.Errorf("hook overwrote BASH_REMATCH:\n%s", out)
+	}
+}
+
 // The DEBUG trap runs before every command; it must leave $_ alone, or
 // "mkdir -p dir && cd $_" stops working.
 func TestBashKeepsLastArg(t *testing.T) {

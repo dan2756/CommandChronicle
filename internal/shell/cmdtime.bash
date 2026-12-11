@@ -36,7 +36,15 @@ __cmdtime_preexec() {
 	# still the one seen before and a different command ran it, this line
 	# was not saved (HISTCONTROL=ignorespace, HISTIGNORE), so only the
 	# simple command about to run is known.
+	# =~ below replaces BASH_REMATCH. The next command still owns the groups
+	# from the previous one: [[ s =~ (pat) ]] && echo "${BASH_REMATCH[1]}".
 	local line re='^[[:space:]]*[0-9]+[*[:space:]][[:space:]]*(.*)$'
+	local saved_rematch_set=
+	local -a saved_rematch
+	if [[ ${BASH_REMATCH[@]+set} == set ]]; then
+		saved_rematch=("${BASH_REMATCH[@]}")
+		saved_rematch_set=1
+	fi
 	line=$(HISTTIMEFORMAT= builtin history 1)
 	if [[ $line != "${__cmdtime_hist-}" ]]; then
 		__cmdtime_hist=$line
@@ -46,6 +54,11 @@ __cmdtime_preexec() {
 		__cmdtime_cmd=${BASH_REMATCH[1]}
 	else
 		__cmdtime_cmd=$BASH_COMMAND
+	fi
+	if [[ -n $saved_rematch_set ]]; then
+		BASH_REMATCH=("${saved_rematch[@]+"${saved_rematch[@]}"}")
+	else
+		unset BASH_REMATCH
 	fi
 	__cmdtime_now
 	__cmdtime_start=$__cmdtime_t
