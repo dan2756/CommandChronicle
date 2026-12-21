@@ -141,7 +141,7 @@ func skipPrefix(fields []string) []string {
 // operatorIndex returns the index of the first shell operator (;, & or |)
 // in f, which ends the command, as in "build;make" or "&&", or -1. Quoted
 // or escaped ones don't count, nor does the & of a redirection such as
-// 2>&1, nor the | of a >| or >&| redirection.
+// 2>&1 or &>, nor the | of a >| or &>| redirection.
 func operatorIndex(f string) int {
 	var quote rune
 	escaped := false
@@ -166,7 +166,17 @@ func operatorIndex(f string) int {
 				continue
 			}
 			return i
-		case c == ';' || c == '&' && (i == 0 || f[i-1] != '>' && f[i-1] != '<'):
+		case c == '&':
+			// >& and <& copy a descriptor. &> and &>> send stdout and
+			// stderr to a file. None of these end the command. && does.
+			if i > 0 && (f[i-1] == '>' || f[i-1] == '<') {
+				continue
+			}
+			if i+1 < len(f) && f[i+1] == '>' {
+				continue
+			}
+			return i
+		case c == ';':
 			return i
 		}
 	}
