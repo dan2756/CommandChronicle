@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // Mode selects how much of a command line identifies a group of runs.
@@ -183,6 +184,46 @@ func operatorIndex(f string) int {
 	return -1
 }
 
+// splitWords splits cmd into shell words. Unquoted whitespace separates
+// words; spaces inside quotes or after a backslash stay in the word, so
+// FOO="a b" is one assignment and echo "hello world" is two words.
+func splitWords(s string) []string {
+	var words []string
+	var b strings.Builder
+	var quote rune
+	escaped := false
+	flush := func() {
+		if b.Len() > 0 {
+			words = append(words, b.String())
+			b.Reset()
+		}
+	}
+	for _, c := range s {
+		switch {
+		case escaped:
+			b.WriteRune(c)
+			escaped = false
+		case c == '\\' && quote != '\'':
+			b.WriteRune(c)
+			escaped = true
+		case quote != 0:
+			b.WriteRune(c)
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			b.WriteRune(c)
+			quote = c
+		case unicode.IsSpace(c):
+			flush()
+		default:
+			b.WriteRune(c)
+		}
+	}
+	flush()
+	return words
+}
+
 // Key returns the group cmd belongs to under mode m. The word modes skip
 // leading assignments and wrappers: "FOO=1 sudo -E make install" is
 // "make" by word and "make install" by two words.
@@ -195,7 +236,7 @@ func Key(cmd string, m Mode) string {
 		n = 2
 	}
 	var words []string
-	for _, f := range skipPrefix(strings.Fields(cmd)) {
+	for _, f := range skipPrefix(splitWords(cmd)) {
 		trimmed := f
 		if i := operatorIndex(f); i >= 0 {
 			trimmed = f[:i]

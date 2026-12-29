@@ -57,6 +57,13 @@ func TestKey(t *testing.T) {
 		{"echo hi &", "echo hi &", "echo", "echo hi"},
 		{"grep 'a|b' x", "grep 'a|b' x", "grep", "grep 'a|b'"},
 		{`echo a\;b`, `echo a\;b`, "echo", `echo a\;b`},
+		{`FOO="a b" make`, `FOO="a b" make`, "make", "make"},
+		{`FOO='a b' make`, `FOO='a b' make`, "make", "make"},
+		{`FOO=a\ b make`, `FOO=a\ b make`, "make", "make"},
+		{`env FOO="a b" make build`, `env FOO="a b" make build`, "make", "make build"},
+		{`echo "hello world"`, `echo "hello world"`, "echo", `echo "hello world"`},
+		{`make "build dir"`, `make "build dir"`, "make", `make "build dir"`},
+		{`git commit -m "fix bug"`, `git commit -m "fix bug"`, "git", "git commit"},
 		{"", "", "", ""},
 	}
 	for _, tt := range tests {
