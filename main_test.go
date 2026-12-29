@@ -411,6 +411,38 @@ func TestRunKeepsIgnoredSignals(t *testing.T) {
 	}
 }
 
+func TestCwdTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	proj := filepath.Join(home, "src")
+	if err := os.Mkdir(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	a, stdout, stderr := testApp(t)
+	if code := a.main([]string{"record", "--cmd", "deploy", "--duration", "2s", "--cwd", "~/src"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if code := a.main([]string{"recent", "--format", "csv"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	recs, err := csv.NewReader(stdout).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 2 || recs[1][4] != proj {
+		t.Fatalf("record --cwd ~/src stored %q, want %q", recs, proj)
+	}
+
+	stdout.Reset()
+	if code := a.main([]string{"top", "--cwd", "~/src", "--format", "csv"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout.String(), "deploy") {
+		t.Fatalf("top --cwd ~/src missed the recorded run:\n%s", stdout)
+	}
+}
+
 // A relative --cwd is taken from the current directory, as reports do.
 func TestRecordRelativeCwd(t *testing.T) {
 	a, stdout, stderr := testApp(t)

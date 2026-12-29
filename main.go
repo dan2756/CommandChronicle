@@ -10,6 +10,9 @@ import (
 	"runtime/debug"
 	"time"
 
+	"path/filepath"
+	"strings"
+
 	"github.com/dan2756/cmdtime/internal/store"
 )
 
@@ -182,4 +185,25 @@ func openStore() (*store.Store, error) {
 		return nil, err
 	}
 	return store.Open(path)
+}
+
+// expandHome replaces a leading "~" or "~/" with the current user's home
+// directory. Other paths, including "~user", are returned unchanged.
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, path[2:])
+}
+
+// absUserPath expands a leading ~ and makes path absolute.
+func absUserPath(path string) (string, error) {
+	return filepath.Abs(expandHome(path))
 }

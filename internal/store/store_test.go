@@ -22,6 +22,29 @@ func openTemp(t *testing.T) (*Store, string) {
 	return s, path
 }
 
+func TestDefaultPathTilde(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CMDTIME_DB", "~/cmdtime.db")
+	got, err := DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(home, "cmdtime.db")
+	if got != want {
+		t.Errorf("DefaultPath = %q, want %q", got, want)
+	}
+
+	t.Setenv("CMDTIME_DB", "~")
+	got, err = DefaultPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != home {
+		t.Errorf("DefaultPath ~ = %q, want %q", got, home)
+	}
+}
+
 func TestRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTemp(t)
