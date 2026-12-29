@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,7 +41,7 @@ func (rf *reportFlags) resolve() (format, string, error) {
 	if rf.cwd == "" {
 		return f, "", nil
 	}
-	dir, err := filepath.Abs(rf.cwd)
+	dir, err := absUserPath(rf.cwd)
 	if err != nil {
 		return "", "", fmt.Errorf("--cwd: %w", err)
 	}

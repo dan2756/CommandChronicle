@@ -53,11 +53,29 @@ type Store struct {
 	db *sql.DB
 }
 
+// expandHome replaces a leading "~" or "~/" with the current user's home
+// directory. Other paths, including "~user", are returned unchanged.
+func expandHome(path string) string {
+	if path != "~" && !strings.HasPrefix(path, "~/") {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return path
+	}
+	if path == "~" {
+		return home
+	}
+	return filepath.Join(home, path[2:])
+}
+
 // DefaultPath returns the database location: $CMDTIME_DB if set, otherwise
 // $XDG_DATA_HOME/cmdtime/cmdtime.db, falling back to ~/.local/share.
+// A leading "~" in CMDTIME_DB is expanded, so a quoted "~/..." path still
+// lands in the home directory.
 func DefaultPath() (string, error) {
 	if p := os.Getenv("CMDTIME_DB"); p != "" {
-		return p, nil
+		return expandHome(p), nil
 	}
 	if dir := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dir) {
 		return filepath.Join(dir, "cmdtime", "cmdtime.db"), nil

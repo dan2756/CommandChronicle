@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -107,7 +106,7 @@ func (a *app) cmdRecord(args []string) error {
 	}
 	if run.Cwd == "" {
 		run.Cwd, _ = os.Getwd()
-	} else if run.Cwd, err = filepath.Abs(run.Cwd); err != nil {
+	} else if run.Cwd, err = absUserPath(run.Cwd); err != nil {
 		return fmt.Errorf("--cwd: %w", err)
 	}
 	return save(run)
