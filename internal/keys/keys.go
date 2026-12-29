@@ -107,11 +107,35 @@ func commandReports(f string) bool {
 	return reports
 }
 
+// sudoLists reports whether f is a sudo option that lists privileges instead
+// of running the command: -l, a cluster such as -nl, or --list. A value-taking
+// option ends the cluster, so -ul is user "l", not a list.
+func sudoLists(f string) bool {
+	if f == "--list" {
+		return true
+	}
+	if len(f) < 2 || f[0] != '-' || strings.HasPrefix(f, "--") {
+		return false
+	}
+	opts := strings.Fields(wrappers["sudo"])
+	for i := 1; i < len(f); i++ {
+		if f[i] == 'l' {
+			return true
+		}
+		if slices.Contains(opts, "-"+f[i:i+1]) {
+			return false
+		}
+	}
+	return false
+}
+
 // skipPrefix drops leading variable assignments and wrapper commands (with
 // their options), unless nothing would be left. "--" ends the current
 // wrapper's options, so "sudo -- -i" is the command "-i", while a wrapper
 // after it is still skipped: "env -- sudo -E make" is "make".
 // command -v does not run the name that follows, so the group stays "command".
+// sudo -l lists privileges and does not run the name either, so that group
+// stays "sudo".
 func skipPrefix(fields []string) []string {
 	i, wrapper, wrapperAt := 0, "", 0
 	for i < len(fields) {
@@ -126,6 +150,9 @@ func skipPrefix(fields []string) []string {
 			wrapper = ""
 		case wrapper != "" && strings.HasPrefix(f, "-"):
 			if wrapper == "command" && commandReports(f) {
+				return fields[wrapperAt:]
+			}
+			if wrapper == "sudo" && sudoLists(f) {
 				return fields[wrapperAt:]
 			}
 			if takesValue(wrapper, f) {
